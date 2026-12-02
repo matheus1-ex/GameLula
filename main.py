@@ -13,6 +13,9 @@ CEU_ALTURA = 115
 CHAO_TOPO = 378
 CHAO_BASE = 472
 
+# Tamanho padrão de altura para TODOS os personagens ficarem proporcionais
+ALTURA_PERSONAGEM = 86
+
 # Caminho seguro para salvar o histórico dentro da pasta "recordes"
 PASTA_ATUAL = os.path.dirname(os.path.abspath(__file__))
 PASTA_RECORDES = os.path.join(PASTA_ATUAL, "recordes")
@@ -47,7 +50,7 @@ def salvar_recorde(nova_pontuacao):
     recordes = carregar_recordes()
     if nova_pontuacao > 0:
         recordes.append(nova_pontuacao)
-    recordes = sorted(recordes, reverse=True)[:5]  # Mantém apenas o Top 5
+    recordes = sorted(recordes, reverse=True)[:5]
     with open(ARQUIVO_RECORDES, "w", encoding="utf-8") as f:
         json.dump(recordes, f)
     return recordes
@@ -65,18 +68,15 @@ def desenhar_texto_estilizado(
     sombra_offset=4,
     centralizar=False,
 ):
-    """Desenha texto pixel art com sombra suave + borda (outline) nítida."""
     surf_texto = fonte.render(texto, False, cor_texto)
     if centralizar:
         x = x - surf_texto.get_width() // 2
 
-    # 1. Sombra suave
     if sombra_offset > 0:
         surf_sombra = fonte.render(texto, False, (0, 0, 0))
         surf_sombra.set_alpha(150)
         tela.blit(surf_sombra, (x + sombra_offset, y + sombra_offset))
 
-    # 2. Borda (outline em volta das letras)
     if espessura_borda > 0:
         surf_borda = fonte.render(texto, False, cor_borda)
         for dx in range(-espessura_borda, espessura_borda + 1):
@@ -84,13 +84,62 @@ def desenhar_texto_estilizado(
                 if dx != 0 or dy != 0:
                     tela.blit(surf_borda, (x + dx, y + dy))
 
-    # 3. Texto principal na frente
     tela.blit(surf_texto, (x, y))
     return surf_texto.get_rect(topleft=(x, y))
 
 
-def carregar_sprites_inimigo(numero_inimigo, escala_fixa=0.14):
-    """Carrega automaticamente os sprites de qualquer inimigo (1, 2, 3...) pelas pastas."""
+def redimensionar_proporcional(img, tamanho_max=90):
+    """Escala pelo MAIOR lado (largura ou altura) para o boneco nunca ficar gigante ao cair deitado."""
+    maior_lado = max(1, img.get_width(), img.get_height())
+    proporcao = tamanho_max / maior_lado
+    nova_larg = max(16, int(img.get_width() * proporcao))
+    nova_alt = max(16, int(img.get_height() * proporcao))
+    return pygame.transform.scale(img, (nova_larg, nova_alt))
+
+
+def carregar_sprites_jogador():
+    """Carrega as animações do jogador principal."""
+    base = os.path.join("assets", "personagem")
+    animacoes = {
+        "caminhada": {"esquerda": [], "direita": []},
+        "hit": {"esquerda": [], "direita": []},
+        "pose": {"esquerda": [], "direita": []},
+    }
+
+    pastas = {
+        "caminhada": os.path.join(base, "caminhada"),
+        "hit": os.path.join(base, "hit"),
+        "pose": os.path.join(base, "pose_luta"),
+    }
+
+    for acao, caminho_pasta in pastas.items():
+        if not os.path.exists(caminho_pasta):
+            continue
+
+        arquivos = [f for f in os.listdir(caminho_pasta) if f.lower().endswith(".png")]
+        arquivos.sort(
+            key=lambda nome: int(nome.split("-")[0].strip())
+            if "-" in nome and nome.split("-")[0].strip().isdigit()
+            else 999
+        )
+
+        for nome_arq in arquivos:
+            caminho_completo = os.path.join(caminho_pasta, nome_arq)
+            img = pygame.image.load(caminho_completo).convert_alpha()
+            img_escalada = redimensionar_proporcional(img, ALTURA_PERSONAGEM)
+
+            num_frame = int(nome_arq.split("-")[0].strip()) if "-" in nome_arq and nome_arq.split("-")[0].strip().isdigit() else 0
+
+            if 1 <= num_frame <= 4:
+                animacoes[acao]["direita"].append(img_escalada)
+            elif 5 <= num_frame <= 8:
+                animacoes[acao]["esquerda"].append(img_escalada)
+
+    return animacoes
+
+
+def carregar_sprites_inimigo(numero_inimigo):
+    """Carrega automaticamente os sprites de qualquer inimigo na mesma altura do jogador."""
     base = os.path.join("assets", "inimigos")
     animacoes = {
         "caminhada": {"esquerda": [], "direita": []},
@@ -118,11 +167,8 @@ def carregar_sprites_inimigo(numero_inimigo, escala_fixa=0.14):
         for nome_arq in arquivos:
             caminho_completo = os.path.join(caminho_pasta, nome_arq)
             img = pygame.image.load(caminho_completo).convert_alpha()
-            nova_larg = max(16, int(img.get_width() * escala_fixa))
-            nova_alt = max(16, int(img.get_height() * escala_fixa))
-            img_escalada = pygame.transform.scale(img, (nova_larg, nova_alt))
+            img_escalada = redimensionar_proporcional(img, ALTURA_PERSONAGEM)
 
-            # "(esquerdo)" olha para a direita, "(direito" olha para a esquerda
             nome_lower = nome_arq.lower()
             if "esquerd" in nome_lower:
                 animacoes[acao]["direita"].append(img_escalada)
@@ -133,7 +179,6 @@ def carregar_sprites_inimigo(numero_inimigo, escala_fixa=0.14):
 
 
 class Nuvem:
-    """Nuvens distribuídas na faixa superior do céu passando em loop infinito."""
     def __init__(self, imagem, largura_tela, x_inicial=None):
         escala_var = random.uniform(0.75, 1.15)
         larg = max(35, int(imagem.get_width() * escala_var))
@@ -156,10 +201,9 @@ class Nuvem:
 
 
 class Entidade:
-    """Classe base para tudo que pisa no chão (permite ordenar por profundidade)."""
     def __init__(self, x, y, largura, altura):
         self.x = x
-        self.y = y  # Posição dos PÉS no chão
+        self.y = y
         self.largura = largura
         self.altura = altura
 
@@ -172,8 +216,9 @@ class Entidade:
 
 
 class Jogador(Entidade):
-    def __init__(self, x, y):
-        super().__init__(x, y, 32, 58)
+    def __init__(self, x, y, sprites):
+        super().__init__(x, y, 36, ALTURA_PERSONAGEM)
+        self.sprites = sprites
         self.velocidade_base = 5.5
         self.direcao = 1  # 1 = direita, -1 = esquerda
         self.vida_max = 100
@@ -184,9 +229,15 @@ class Jogador(Entidade):
         self.atacando = False
         self.timer_ataque = 0
         self.cooldown_ataque = 0
+        self.timer_levou_hit = 0  # Animação de cair/chapéu voando só quando apanha!
         self.dano_base = 25
         self.buff_picanha = False
         self.timer_buff = 0
+
+        # Controle de animação
+        self.estado = "parado"  # "parado", "caminhada", "ataque" ou "hit"
+        self.frame_atual = 0.0
+        self.vel_animacao = 0.18
 
     def atualizar(self, teclas):
         vel_atual = self.velocidade_base * (1.3 if self.buff_picanha else 1.0)
@@ -211,6 +262,9 @@ class Jogador(Entidade):
         else:
             self.atacando = False
 
+        if self.timer_levou_hit > 0:
+            self.timer_levou_hit -= 1
+
         if self.cooldown_ataque > 0:
             self.cooldown_ataque -= 1
 
@@ -219,36 +273,71 @@ class Jogador(Entidade):
             if self.timer_buff <= 0:
                 self.buff_picanha = False
 
+        # Define o estado exato do Lule
+        if self.timer_levou_hit > 0:
+            self.estado = "hit"       # Chapéu voando quando leva dano
+        elif self.atacando:
+            self.estado = "ataque"    # Usa pose_luta (socos) ao apertar Espaço
+        elif dx != 0 or dy != 0:
+            self.estado = "caminhada"
+        else:
+            self.estado = "parado"    # Fica parado firme (frame 0) sem socar o ar
+
+        dir_str = "direita" if self.direcao == 1 else "esquerda"
+
+        if self.estado == "parado":
+            self.frame_atual = 0.0
+        elif self.estado == "ataque":
+            lista = self.sprites.get("pose", {}).get(dir_str, [])
+            if lista:
+                progresso = 1.0 - (self.timer_ataque / 14.0)
+                self.frame_atual = min(len(lista) - 1, max(0, int(progresso * len(lista))))
+        elif self.estado == "hit":
+            lista = self.sprites.get("hit", {}).get(dir_str, [])
+            if lista:
+                self.frame_atual = min(len(lista) - 1, self.frame_atual + 0.25)
+        else:
+            lista = self.sprites.get("caminhada", {}).get(dir_str, [])
+            if lista:
+                self.frame_atual = (self.frame_atual + self.vel_animacao) % len(lista)
+
     def atacar(self):
         if self.cooldown_ataque == 0:
             self.atacando = True
-            self.timer_ataque = 10
+            self.timer_ataque = 14
             self.cooldown_ataque = 20
+            self.frame_atual = 0.0
             return True
         return False
 
     def get_hitbox_ataque(self):
-        alcance = 60 if self.buff_picanha else 40
+        alcance = 68 if self.buff_picanha else 48
         if self.direcao == 1:
-            return pygame.Rect(self.x, self.y - 46, alcance, 32)
+            return pygame.Rect(self.x, self.y - 65, alcance, 45)
         else:
-            return pygame.Rect(self.x - alcance, self.y - 46, alcance, 32)
+            return pygame.Rect(self.x - alcance, self.y - 65, alcance, 45)
 
     def desenhar(self, tela):
         self.desenhar_sombra(tela)
-        pygame.draw.rect(tela, COR_JOGADOR, self.get_rect_corpo(), border_radius=5)
+        dir_str = "direita" if self.direcao == 1 else "esquerda"
 
-        # Olho para indicar direção
-        olho_x = self.x + (7 if self.direcao == 1 else -13)
-        pygame.draw.rect(tela, BRANCO, (olho_x, self.y - 50, 6, 6))
+        # Mapeia o estado para a pasta de sprites correta
+        chave_pasta = "caminhada" if self.estado == "parado" else ("pose" if self.estado == "ataque" else self.estado)
+        lista_frames = self.sprites.get(chave_pasta, {}).get(dir_str, [])
 
-        # Contorno dourado quando o buff da picanha está ativo
-        if self.buff_picanha:
-            pygame.draw.rect(tela, COR_ITEM_BUFF, self.get_rect_corpo(), width=2, border_radius=5)
+        if lista_frames:
+            idx = 0 if self.estado == "parado" else (int(self.frame_atual) % len(lista_frames))
+            img = lista_frames[idx]
+            pos_x = int(self.x - img.get_width() // 2)
+            pos_y = int(self.y - img.get_height())
 
-        # Efeito visual do golpe
-        if self.atacando:
-            pygame.draw.rect(tela, COR_ATAQUE, self.get_hitbox_ataque(), border_radius=4)
+            if self.buff_picanha:
+                aura_rect = pygame.Rect(self.x - 20, self.y - 7, 40, 14)
+                pygame.draw.ellipse(tela, COR_ITEM_BUFF, aura_rect, width=2)
+
+            tela.blit(img, (pos_x, pos_y))
+        else:
+            pygame.draw.rect(tela, COR_JOGADOR, self.get_rect_corpo(), border_radius=5)
 
 
 class Inimigo(Entidade):
@@ -263,12 +352,11 @@ class Inimigo(Entidade):
         else:
             x, y = random.randint(40, LARGURA - 40), CHAO_BASE + 25
 
-        super().__init__(x, y, 30, 56)
+        super().__init__(x, y, 36, ALTURA_PERSONAGEM)
         self.sprites = sprites
         self.tipo = tipo
         self.cooldown_dano = 0
 
-        # Atributos por tipo de inimigo
         if tipo == 1:
             self.velocidade = random.uniform(1.3, 2.0)
             self.vida_max = 50
@@ -287,9 +375,8 @@ class Inimigo(Entidade):
 
         self.vida = self.vida_max
 
-        # Controle de animação
         self.direcao = "direita"
-        self.estado = "caminhada"  # "caminhada", "pose" ou "hit"
+        self.estado = "caminhada"
         self.frame_atual = 0.0
         self.vel_animacao = 0.16
         self.timer_hit_anim = 0
@@ -302,7 +389,6 @@ class Inimigo(Entidade):
         if self.cooldown_dano > 0:
             self.cooldown_dano -= 1
 
-        # 1. Enquanto está levando golpe (hit), desliza para trás sem virar de costas
         if self.timer_hit_anim > 0:
             self.timer_hit_anim -= 1
             self.estado = "hit"
@@ -314,7 +400,7 @@ class Inimigo(Entidade):
             elif dx > 2:
                 self.direcao = "direita"
 
-            if distancia > 34:
+            if distancia > 38:
                 self.x += (dx / distancia) * self.velocidade
                 self.y += (dy / distancia) * self.velocidade
                 self.estado = "caminhada"
@@ -334,6 +420,10 @@ class Inimigo(Entidade):
         self.desenhar_sombra(tela)
         lista_frames = self.sprites.get(self.estado, {}).get(self.direcao, [])
 
+        # Se faltar animação de "hit" ou "pose" num inimigo novo, usa caminhada para NUNCA virar retângulo vermelho!
+        if not lista_frames:
+            lista_frames = self.sprites.get("caminhada", {}).get(self.direcao, [])
+
         if lista_frames:
             img = lista_frames[int(self.frame_atual) % len(lista_frames)]
             pos_x = int(self.x - img.get_width() // 2)
@@ -342,14 +432,12 @@ class Inimigo(Entidade):
         else:
             pygame.draw.rect(tela, COR_INIMIGO, self.get_rect_corpo(), border_radius=5)
 
-        # Barra de vida sempre dentro do limite de 30px
         largura_barra = max(0, int(30 * (self.vida / self.vida_max)))
-        pygame.draw.rect(tela, PRETO, (self.x - 16, self.y - 74, 32, 5))
-        pygame.draw.rect(tela, COR_ITEM_CURA, (self.x - 15, self.y - 73, largura_barra, 3))
+        pygame.draw.rect(tela, PRETO, (self.x - 16, self.y - ALTURA_PERSONAGEM - 10, 32, 5))
+        pygame.draw.rect(tela, COR_ITEM_CURA, (self.x - 15, self.y - ALTURA_PERSONAGEM - 9, largura_barra, 3))
 
 
 class ItemCeu(Entidade):
-    """Drops (cervejinha e picanha) que caem do céu até o asfalto."""
     def __init__(self, imgs_drops):
         x = random.randint(50, LARGURA - 50)
         y_chao = random.randint(CHAO_TOPO + 8, CHAO_BASE - 8)
@@ -430,15 +518,17 @@ def main():
             img = pygame.image.load(caminho_drop).convert_alpha()
             imgs_drops[nome_drop] = pygame.transform.scale(img, (28, 28))
 
-    # --- CARREGAMENTO AUTOMÁTICO DOS INIMIGOS DISPONÍVEIS ---
+    # --- CARREGAMENTO DOS SPRITES DO JOGADOR E DOS INIMIGOS ---
+    sprites_jogador = carregar_sprites_jogador()
+
     banco_inimigos = {}
     for num in [1, 2, 3, 4, 5]:
-        dados_inimigo = carregar_sprites_inimigo(num, escala_fixa=0.14)
+        dados_inimigo = carregar_sprites_inimigo(num)
         if dados_inimigo["caminhada"]["esquerda"] or dados_inimigo["caminhada"]["direita"]:
             banco_inimigos[num] = dados_inimigo
 
     # --- ENTIDADES ATIVAS NA TELA ---
-    jogador = Jogador(LARGURA // 2, (CHAO_TOPO + CHAO_BASE) // 2)
+    jogador = Jogador(LARGURA // 2, (CHAO_TOPO + CHAO_BASE) // 2, sprites_jogador)
     inimigos = []
     itens = []
 
@@ -473,7 +563,6 @@ def main():
                                         inimigo.vida = 0
                                         jogador.pontos += inimigo.pontos_valor
 
-                # Tecla T para testar drops rapidamente
                 if not game_over and evento.key == pygame.K_t:
                     itens.append(ItemCeu(imgs_drops))
 
@@ -513,6 +602,8 @@ def main():
                     if mesma_profundidade and jogador.get_rect_corpo().colliderect(inimigo.get_rect_corpo()):
                         if inimigo.cooldown_dano == 0:
                             jogador.vida -= inimigo.dano
+                            jogador.timer_levou_hit = 14  # Só faz animação de apanhar quando toma dano!
+                            jogador.frame_atual = 0.0
                             inimigo.cooldown_dano = 45
                             if jogador.vida <= 0:
                                 jogador.vida = 0
@@ -543,14 +634,13 @@ def main():
             nuvem.desenhar(tela)
         tela.blit(cenario_img, (0, CEU_ALTURA))
 
-        # Y-SORTING
         todas_entidades = [jogador] + inimigos + itens
         todas_entidades.sort(key=lambda e: e.y)
 
         for entidade in todas_entidades:
             entidade.desenhar(tela)
 
-        # --- HUD COM BORDA E SOMBRA SUAVE ---
+        # --- HUD ---
         pygame.draw.rect(tela, (20, 20, 25), (18, 12, 208, 26), border_radius=4)
         pygame.draw.rect(tela, BRANCO, (18, 12, 208, 26), width=2, border_radius=4)
         pygame.draw.rect(tela, COR_ITEM_CURA, (22, 16, int(200 * (jogador.vida / jogador.vida_max)), 18), border_radius=2)
@@ -643,7 +733,6 @@ def main():
                     centralizar=True,
                 )
 
-            # Botão / Destaque do [ R ] amarelo bordado com sombra
             y_rodape = painel_y + 298
             t_antes = fonte.render("PRESSIONE ", False, BRANCO)
             t_tecla = fonte.render(" R ", False, PRETO)
@@ -668,7 +757,6 @@ def main():
             desenhar_texto_estilizado(tela, fonte, "PARA REINICIAR", BRANCO, rect_r.right + 8, y_rodape, espessura_borda=2, sombra_offset=3)
 
         pygame.display.flip()
-
 
 if __name__ == "__main__":
     main()
