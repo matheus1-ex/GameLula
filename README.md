@@ -1,5 +1,6 @@
 # 🥊 Lule: Contra Todes
 
+![Tela Inicial do Jogo](tela_inicio/print_jogo_tela_inicial.png)
 
 Um jogo de ação estilo **Beat 'em Up Arcade 2D** desenvolvido em **Python** com **Pygame**, inspirado nos clássicos fliperamas de rolagem lateral (*side-scroller*).
 
