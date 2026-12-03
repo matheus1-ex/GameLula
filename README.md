@@ -103,7 +103,7 @@ GameLula/
 ├── README.md                      # Documentação do projeto
 ├── tela_inicio/
 │   ├── tela_inicio.jpg            # Arte da tela inicial
-│   └── print_jogo.png             # Captura de tela exibida no README
+│   └── print_jogo_tela_inicial.png             # Captura de tela exibida no README
 ├── icones/
 │   ├── icone_audio.png            # Ícone do controle de volume
 │   └── icone_config.png           # Ícone de configurações/pausa
