@@ -1,31 +1,81 @@
 # 🥊 Lule: Contra Todes
 
+
 Um jogo de ação estilo **Beat 'em Up Arcade 2D** desenvolvido em **Python** com **Pygame**, inspirado nos clássicos fliperamas de rolagem lateral (*side-scroller*).
 
 ---
 
-## 🎮 Sobre o Jogo
+## 🛠️ Tecnologias Utilizadas
 
-Em **Lule: Contra Todes**, você controla o protagonista pelas ruas em um cenário infinito, enfrentando ondas progressivas de adversários com diferentes atributos, coletando itens que caem do céu e buscando bater o recorde local no ranking Top 5.
+<p align="left">
+  <img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python" />
+  <img src="https://img.shields.io/badge/Pygame-2.5+-2E8B57?style=for-the-badge&logo=python&logoColor=white" alt="Pygame" />
+  <img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker" />
+  <img src="https://img.shields.io/badge/JSON-000000?style=for-the-badge&logo=json&logoColor=white" alt="JSON" />
+  <img src="https://img.shields.io/badge/SDL2-17365D?style=for-the-badge&logo=simpledirectmedialayer&logoColor=white" alt="SDL2" />
+</p>
+
+* **Python 3.11:** Linguagem principal e lógica de estados, colisões e física 2D.
+* **Pygame (SDL2):** Motor gráfico, renderização de sprites, câmera lateral infinita e mixer de áudio.
+* **Docker:** Containerização completa do ambiente gráfico e dependências do sistema.
+* **JSON:** Persistência local do ranking Top 5 de pontuações (`recordes/historico.json`).
 
 ---
 
-## ✨ Funcionalidades Implementadas
+## 🐳 Como Ativar e Rodar com Docker
 
-* **Tela de Início Arcade:** Arte dedicada com botão pixelado interativo (`JOGAR`) e acesso rápido às configurações.
-* **Cenário Infinito com Parallax:** Sistema de câmera centralizada no jogador (`camera_x`) com repetição contínua do cenário urbano e nuvens dinâmicas em parallax no céu.
-* **Sistema de Combate e Profundidade (Y-Sorting):**
-  * Ordenação dinâmica de renderização pelo eixo Y para sensação real de profundidade no asfalto.
-  * Hitboxes direcionais de ataque e empurrão (*knockback*) com animações dedicadas (`parado`, `caminhada`, `ataque` e `hit`).
-  * Normalização automática de escala pelo maior eixo dos sprites para evitar distorções entre poses em pé e caídas.
-* **Carregamento Dinâmico de Inimigos:** Arquitetura modular que detecta automaticamente novos inimigos numerados (`1`, `2`, `3`...) nas pastas de assets, com atributos próprios de vida, velocidade, dano e pontuação.
-* **Drops Especiais do Céu:**
-  * 🍺 **Cervejinha:** Recupera `+30` pontos de vida.
-  * 🥩 **Picanha:** Restaura `100%` da vida e ativa o **Modo Picanha** (dobro de dano, maior alcance de golpe e aumento de velocidade por tempo limitado).
-* **Sistema de Áudio e Pausa Interativa:**
-  * Trilha sonora em loop contínuo e efeitos sonoros dedicados (soco, coleta de item e cliques de interface).
-  * Janela modal de **Configurações / Pausa** acessível tanto na tela inicial quanto durante a partida (via ícone ou tecla `ESC`), com controle deslizante de volume em tempo real e indicador visual de mudo.
-* **Ranking Top 5 Persistente:** Salva e exibe automaticamente as 5 maiores pontuações em `recordes/historico.json`.
+### Pré-requisitos
+* **Docker** instalado e em execução na máquina.
+
+### Passo a passo
+
+1. **Clone este repositório e acesse a pasta do projeto:**
+   ```bash
+   git clone [https://github.com/SEU-USUARIO/SEU-REPOSITORIO.git](https://github.com/SEU-USUARIO/SEU-REPOSITORIO.git)
+   cd SEU-REPOSITORIO
+   ```
+
+2. **Construa a imagem Docker:**
+   ```bash
+   docker build -t lule-contra-todes .
+   ```
+
+3. **Execute o container de acordo com o seu sistema operacional:**
+
+   * **Linux (X11):**
+     ```bash
+     xhost +local:docker
+
+     docker run --rm -it \
+       -e DISPLAY=$DISPLAY \
+       -v /tmp/.X11-unix:/tmp/.X11-unix \
+       --device /dev/snd \
+       -v "$(pwd)/recordes:/app/recordes" \
+       lule-contra-todes
+     ```
+
+   * **Windows (Docker Desktop + VcXsrv / XLaunch):**
+     > *Certifique-se de iniciar o **XLaunch** marcando a opção **"Disable access control"** antes de executar o comando abaixo.*
+     ```powershell
+     docker run --rm -it `
+       -e DISPLAY=host.docker.internal:0.0 `
+       -v "${PWD}/recordes:/app/recordes" `
+       lule-contra-todes
+     ```
+
+---
+
+## ✨ Funcionalidades
+
+* **Tela de Início Arcade:** Botão pixelado interativo (`JOGAR`) e menu de configurações.
+* **Cenário Infinito com Parallax:** Câmera centralizada no jogador (`camera_x`) com repetição contínua do cenário urbano e nuvens dinâmicas.
+* **Combate 2.5D (Y-Sorting):** Ordenação dinâmica de profundidade, hitboxes direcionais, *knockback* e animações dedicadas (`parado`, `caminhada`, `ataque` e `hit`).
+* **Carregamento Dinâmico de Inimigos:** Detecção automática de novos inimigos numerados (`1`, `2`, `3`...) nas pastas de assets.
+* **Drops Especiais:**
+  * 🍺 **Cervejinha:** Recupera `+30` de vida.
+  * 🥩 **Picanha:** Restaura `100%` da vida e ativa o **Modo Picanha** (2x dano, maior alcance e velocidade).
+* **Áudio e Pausa Interativa:** Controle deslizante de volume em tempo real acessível na tela inicial, no HUD ou pela tecla `ESC`.
+* **Ranking Top 5:** Salvamento automático das maiores pontuações.
 
 ---
 
@@ -45,10 +95,14 @@ Em **Lule: Contra Todes**, você controla o protagonista pelas ruas em um cenár
 
 ```text
 GameLula/
+├── Dockerfile                     # Configuração da imagem Docker
+├── .dockerignore                  # Arquivos ignorados no build
+├── requirements.txt               # Dependências Python
 ├── main.py                        # Código-fonte principal do jogo
 ├── README.md                      # Documentação do projeto
 ├── tela_inicio/
-│   └── tela_inicio.jpg            # Arte da tela inicial
+│   ├── tela_inicio.jpg            # Arte da tela inicial
+│   └── print_jogo.png             # Captura de tela exibida no README
 ├── icones/
 │   ├── icone_audio.png            # Ícone do controle de volume
 │   └── icone_config.png           # Ícone de configurações/pausa
@@ -56,29 +110,10 @@ GameLula/
 │   └── historico.json             # Banco local com o Top 5 recordes
 └── assets/
     ├── cenario/
-    │   └── cenario(atualizado).png
     ├── drops/
-    │   ├── cervejinha.png
-    │   └── picanha.png
     ├── fontes/
-    │   └── pixel.ttf
     ├── nuvens/
-    │   └── n1.png ... n10.png
     ├── personagem/
-    │   ├── caminhada/
-    │   ├── hit/
-    │   └── pose_luta/
     ├── inimigos/
-    │   ├── caminhadas_inimigos/
-    │   │   └── caminhada_inimigo1/
-    │   ├── hits_inimigos/
-    │   │   └── hits_inimigo1/
-    │   └── poses_luta/
-    │       └── pose_inimigo1/
     └── sounds/
-        ├── sound_background/
-        │   └── musica_fundo.mp3
-        └── sounds effect/
-            ├── efeito_sonoro_botao_clicado.mp3
-            ├── efeito_sonoro_drop_equipado.mp3
-            └── efeito_sonoro_soco.mp3
+```
