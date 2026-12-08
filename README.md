@@ -6,6 +6,27 @@ Um jogo de ação estilo **Beat 'em Up Arcade 2D** desenvolvido em **Python** co
 
 ---
 
+## 🎮 Como Jogar (Executável Windows - Recomendado)
+
+Não é necessário instalar Python ou bibliotecas extras para jogar no Windows. Siga os passos abaixo:
+
+### 1. Abra a pasta `dist_nuitka`
+Na raiz do projeto (ou após extrair o arquivo compactado), localize e abra a pasta **`dist_nuitka`**:
+
+![Passo 1 - Abrir a pasta dist_nuitka](prints_tutorial/passo1.png)
+
+### 2. Acesse a pasta `main.dist`
+Dentro de `dist_nuitka`, entre na pasta **`main.dist`**:
+
+![Passo 2 - Entrar na pasta main.dist](prints_tutorial/passo2.png)
+
+### 3. Execute o jogo
+Role até encontrar o aplicativo **`Lule_Contra_Todes.exe`** (com o ícone do jogo) e dê dois cliques para iniciar:
+
+![Passo 3 - Executar Lule_Contra_Todes.exe](prints_tutorial/passo3.png)
+
+> ⚠️ **Importante:** Não mova o `Lule_Contra_Todes.exe` para fora da pasta `main.dist`, pois ele depende das DLLs e pastas de recursos (`assets`, `tela_inicio`, `recordes`) que estão junto com ele. Se quiser criar um atalho na Área de Trabalho, clique com o botão direito no `.exe` → **Enviar para** → **Área de trabalho (criar atalho)**.
+
 ## 🛠️ Tecnologias Utilizadas
 
 <p align="left">
